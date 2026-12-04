@@ -58,7 +58,15 @@ func (a *ASN) GetASN() string {
 }
 
 func NewIPASN(asn string, adapter string, isSrc, noResolveIP bool) (*ASN, error) {
-	if err := geodata.InitASN(); err != nil {
+	return (GeoRules{}).NewIPASN(asn, adapter, isSrc, noResolveIP)
+}
+
+func (r GeoRules) NewIPASN(asn string, adapter string, isSrc, noResolveIP bool) (*ASN, error) {
+	initASN := geodata.InitASN
+	if r.Geo != nil {
+		initASN = r.Geo.CheckASN
+	}
+	if err := initASN(); err != nil {
 		log.Errorln("can't initial ASN: %s", err)
 		return nil, err
 	}

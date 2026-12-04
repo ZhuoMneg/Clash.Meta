@@ -15,6 +15,8 @@ import (
 	"golang.org/x/exp/slices"
 )
 
+type GeoRules struct{ Geo *geodata.Validation }
+
 type GEOIP struct {
 	Base
 	country     string
@@ -200,6 +202,10 @@ func (g *GEOIP) GetRecodeSize() int {
 }
 
 func NewGEOIP(country string, adapter string, isSrc, noResolveIP bool) (*GEOIP, error) {
+	return (GeoRules{}).NewGEOIP(country, adapter, isSrc, noResolveIP)
+}
+
+func (r GeoRules) NewGEOIP(country string, adapter string, isSrc, noResolveIP bool) (*GEOIP, error) {
 	country = strings.ToLower(country)
 
 	geoip := &GEOIP{
@@ -212,6 +218,10 @@ func NewGEOIP(country string, adapter string, isSrc, noResolveIP bool) (*GEOIP, 
 
 	if country == "lan" {
 		return geoip, nil
+	}
+
+	if r.Geo != nil {
+		return geoip, r.Geo.CheckIP(country)
 	}
 
 	if err := geodata.InitGeoIP(); err != nil {

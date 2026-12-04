@@ -123,45 +123,42 @@ func (p *path) GetPathByHash(prefix, name string) string {
 	return filepath.Join(p.HomeDir(), prefix, filename)
 }
 
-func (p *path) MMDB() string {
+// GeoFileName locates a Geo database without changing the active asset names.
+func (p *path) GeoFileName(name string) (string, error) {
 	files, err := os.ReadDir(p.homeDir)
+	if err != nil {
+		return "", err
+	}
+	for _, file := range files {
+		if file.IsDir() {
+			continue
+		}
+		if strings.EqualFold(file.Name(), name) || (name == "geoip.metadb" &&
+			(strings.EqualFold(file.Name(), "Country.mmdb") || strings.EqualFold(file.Name(), "geoip.db"))) {
+			return file.Name(), nil
+		}
+	}
+	return "", nil
+}
+
+func (p *path) geoFilePath(name, fallback string, activeName *string) string {
+	file, err := p.GeoFileName(name)
 	if err != nil {
 		return ""
 	}
-	for _, fi := range files {
-		if fi.IsDir() {
-			// 目录则直接跳过
-			continue
-		} else {
-			if strings.EqualFold(fi.Name(), "Country.mmdb") ||
-				strings.EqualFold(fi.Name(), "geoip.db") ||
-				strings.EqualFold(fi.Name(), "geoip.metadb") ||
-				strings.EqualFold(fi.Name(), "GEOIP.metadb") {
-				GeoipName = fi.Name()
-				return P.Join(p.homeDir, fi.Name())
-			}
-		}
+	if file != "" {
+		*activeName = file
+		return P.Join(p.homeDir, file)
 	}
-	return P.Join(p.homeDir, "geoip.metadb")
+	return P.Join(p.homeDir, fallback)
+}
+
+func (p *path) MMDB() string {
+	return p.geoFilePath("geoip.metadb", "geoip.metadb", &GeoipName)
 }
 
 func (p *path) ASN() string {
-	files, err := os.ReadDir(p.homeDir)
-	if err != nil {
-		return ""
-	}
-	for _, fi := range files {
-		if fi.IsDir() {
-			// 目录则直接跳过
-			continue
-		} else {
-			if strings.EqualFold(fi.Name(), "ASN.mmdb") {
-				ASNName = fi.Name()
-				return P.Join(p.homeDir, fi.Name())
-			}
-		}
-	}
-	return P.Join(p.homeDir, ASNName)
+	return p.geoFilePath("ASN.mmdb", ASNName, &ASNName)
 }
 
 func (p *path) BundleMRS() string {
@@ -192,43 +189,11 @@ func (p *path) Cache() string {
 }
 
 func (p *path) GeoIP() string {
-	files, err := os.ReadDir(p.homeDir)
-	if err != nil {
-		return ""
-	}
-	for _, fi := range files {
-		if fi.IsDir() {
-			// 目录则直接跳过
-			continue
-		} else {
-			if strings.EqualFold(fi.Name(), "GeoIP.dat") ||
-				strings.EqualFold(fi.Name(), "GEOIP.dat") {
-				GeoipName = fi.Name()
-				return P.Join(p.homeDir, fi.Name())
-			}
-		}
-	}
-	return P.Join(p.homeDir, "GeoIP.dat")
+	return p.geoFilePath("GeoIP.dat", "GeoIP.dat", &GeoipName)
 }
 
 func (p *path) GeoSite() string {
-	files, err := os.ReadDir(p.homeDir)
-	if err != nil {
-		return ""
-	}
-	for _, fi := range files {
-		if fi.IsDir() {
-			// 目录则直接跳过
-			continue
-		} else {
-			if strings.EqualFold(fi.Name(), "GeoSite.dat") ||
-				strings.EqualFold(fi.Name(), "GEOSITE.dat") {
-				GeositeName = fi.Name()
-				return P.Join(p.homeDir, fi.Name())
-			}
-		}
-	}
-	return P.Join(p.homeDir, "GeoSite.dat")
+	return p.geoFilePath("GeoSite.dat", "GeoSite.dat", &GeositeName)
 }
 
 func (p *path) GetAssetLocation(file string) string {

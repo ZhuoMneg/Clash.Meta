@@ -6,7 +6,7 @@ import (
 	"github.com/metacubex/mihomo/component/resolver"
 )
 
-var systemResolver []dnsClient
+var systemResolver systemResolverStore
 
 func FlushCacheWithDefaultResolver() {
 	resolver.ClearCache()
@@ -14,24 +14,22 @@ func FlushCacheWithDefaultResolver() {
 }
 
 func UpdateSystemDNS(addr []string) {
-	if len(addr) == 0 {
-		systemResolver = nil
-	}
-
 	ns := make([]NameServer, 0, len(addr))
 	for _, d := range addr {
 		ns = append(ns, NameServer{Addr: d})
 	}
 
-	systemResolver = transform(ns, nil)
+	clients := transform(ns, nil)
+	systemResolver.publish(clients)
 }
 
 func (c *systemClient) getDnsClients() ([]dnsClient, error) {
-	return systemResolver, nil
+	return systemResolver.snapshot(), nil
 }
 
 func (c *systemClient) ResetConnection() {
-	for _, r := range systemResolver {
+	clients, _ := c.getDnsClients()
+	for _, r := range clients {
 		r.ResetConnection()
 	}
 }

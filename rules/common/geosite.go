@@ -62,15 +62,23 @@ func (gs *GEOSITE) GetRecodeSize() int {
 }
 
 func NewGEOSITE(country string, adapter string) (*GEOSITE, error) {
-	if err := geodata.InitGeoSite(); err != nil {
-		log.Errorln("can't initial GeoSite: %s", err)
-		return nil, err
-	}
+	return (GeoRules{}).NewGEOSITE(country, adapter)
+}
 
+func (r GeoRules) NewGEOSITE(country string, adapter string) (*GEOSITE, error) {
 	geoSite := &GEOSITE{
 		Base:    Base{},
 		country: country,
 		adapter: adapter,
+	}
+
+	if r.Geo != nil {
+		return geoSite, r.Geo.CheckSite(country)
+	}
+
+	if err := geodata.InitGeoSite(); err != nil {
+		log.Errorln("can't initial GeoSite: %s", err)
+		return nil, err
 	}
 
 	matcher, err := geoSite.GetDomainMatcher() // test load
