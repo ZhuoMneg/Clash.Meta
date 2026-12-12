@@ -9,6 +9,12 @@ ParsedData = TypeVar("ParsedData", StarrailInfoParsed, StarrailInfoParsedV1)
 ASSET_URL: Final[str] = "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master"
 
 
+def icon_url(icon: str, base: str = ASSET_URL) -> str:
+    if icon.lower().startswith(("https://", "http://", "//")):
+        return icon
+    return base.rstrip("/") + "/" + icon.lstrip("/")
+
+
 def remove_empty_dict(data: RawData) -> RawData:
     """
     Recursively removes empty dictionaries from the given raw data.
@@ -48,8 +54,8 @@ def replace_icon_name_with_url(data: RawData) -> RawData:
         for i in range(len(data)):
             data[i] = replace_icon_name_with_url(data[i])
     elif isinstance(data, str):
-        if ".png" in data:
-            data = ASSET_URL + "/" + data
+        if data.partition("?")[0].partition("#")[0].lower().endswith(".png"):
+            data = icon_url(data)
     return data
 
 

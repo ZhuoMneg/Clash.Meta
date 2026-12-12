@@ -52,7 +52,7 @@ class MihomoAPI:
         uid: int | str,
         language: Language,
         *,
-        params: dict[str, str] = {},
+        params: dict[str, str] | None = None,
     ) -> typing.Any:
         """
         Makes an HTTP request to the API.
@@ -71,7 +71,7 @@ class MihomoAPI:
 
         """
         url = self.BASE_URL + "/" + str(uid)
-        params.update({"lang": language.value})
+        params = {**(params or {}), "lang": language.value}
 
         async with aiohttp.ClientSession() as session:
             async with session.get(url, params=params) as response:
@@ -81,7 +81,7 @@ class MihomoAPI:
                     case 400:
                         try:
                             data = await response.json(encoding="utf-8")
-                        except:
+                        except (ValueError, aiohttp.ContentTypeError):
                             raise InvalidParams()
                         else:
                             if isinstance(data, dict) and (
@@ -153,4 +153,4 @@ class MihomoAPI:
             str: The asset url for the icon.
 
         """
-        return self.ASSET_URL + "/" + icon
+        return tools.icon_url(icon, self.ASSET_URL)
