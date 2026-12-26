@@ -47,16 +47,22 @@ def replace_icon_name_with_url(data: RawData) -> RawData:
     Returns:
         - `RawData`: The data with icon file names replaced by asset URLs.
     """
-    if isinstance(data, dict):
-        for key in data.keys():
-            data[key] = replace_icon_name_with_url(data[key])
-    elif isinstance(data, list):
-        for i in range(len(data)):
-            data[i] = replace_icon_name_with_url(data[i])
-    elif isinstance(data, str):
-        if data.partition("?")[0].partition("#")[0].lower().endswith(".png"):
-            data = icon_url(data)
-    return data
+    def convert(value, image_field=False):
+        if isinstance(value, dict):
+            for key, child in value.items():
+                value[key] = convert(child, key in {
+                    "icon", "preview", "portrait", "path_icon", "element_icon",
+                    "rank_icons", "eidolon_icons",
+                })
+        elif isinstance(value, list):
+            for index, child in enumerate(value):
+                value[index] = convert(child, image_field)
+        elif image_field and isinstance(value, str):
+            if value.partition("?")[0].partition("#")[0].lower().endswith(".png"):
+                return icon_url(value)
+        return value
+
+    return convert(data)
 
 
 def replace_trailblazer_name(data: StarrailInfoParsedV1) -> StarrailInfoParsedV1:
