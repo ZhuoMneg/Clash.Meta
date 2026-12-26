@@ -88,7 +88,7 @@ class Player(BaseModel):
         if isinstance(data, dict):
             if "pass_area_progress" in data and "universe_level" not in data:
                 data["universe_level"] = data["pass_area_progress"]
-            if "challenge_data" in data and "memory_data" not in data:
+            if data.get("challenge_data") and "memory_data" not in data:
                 c: dict[str, int] = data["challenge_data"]
                 data["memory_data"] = {}
                 data["memory_data"]["level"] = c.get("pre_maze_group_index")

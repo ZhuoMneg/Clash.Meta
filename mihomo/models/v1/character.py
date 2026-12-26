@@ -1,6 +1,6 @@
 from typing import Any
 
-from pydantic import BaseModel, Field, root_validator
+from pydantic import BaseModel, Field, PrivateAttr, root_validator
 
 from .equipment import LightCone, Relic, RelicSet
 
@@ -144,7 +144,10 @@ class Character(BaseModel):
                 data["relic"] = list(data["relic"].values())
         return data
 
+    _icon_base: str = PrivateAttr(default="")
+
     @property
     def icon(self) -> str:
         """Character avatar image"""
-        return f"icon/character/{self.id}.png"
+        path = f"icon/character/{self.id}.png"
+        return self._icon_base.rstrip("/") + "/" + path if self._icon_base else path

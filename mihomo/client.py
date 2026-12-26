@@ -135,10 +135,18 @@ class MihomoAPI:
 
         """
         data = await self.request(uid, self.lang, params={"version": "v1"})
+        # This required object has defaults for every counter. Only optional
+        # nested objects (e.g. an unequipped light cone) should become None.
+        empty_space = data.get("PlayerSpaceInfo") == {}
         data = tools.remove_empty_dict(data)
+        if empty_space:
+            data["PlayerSpaceInfo"] = {}
         if replace_icon_name_with_url is True:
             data = tools.replace_icon_name_with_url(data)
         data = StarrailInfoParsedV1.parse_obj(data)
+        if replace_icon_name_with_url:
+            for character in data.characters:
+                character._icon_base = self.ASSET_URL
         data = tools.replace_trailblazer_name(data)
         return data
 
