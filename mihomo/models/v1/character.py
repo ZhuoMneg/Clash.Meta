@@ -150,4 +150,6 @@ class Character(BaseModel):
     def icon(self) -> str:
         """Character avatar image"""
         path = f"icon/character/{self.id}.png"
-        return self._icon_base.rstrip("/") + "/" + path if self._icon_base else path
+        # Older pickled characters predate this private attribute.
+        base = getattr(self, "_icon_base", "")
+        return base.rstrip("/") + "/" + path if base else path

@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock
 from mihomo.client import MihomoAPI
 from mihomo.models.player import Player
 from mihomo.models.v1.player import PlayerSpaceInfo
-from mihomo.tools import ASSET_URL, replace_icon_name_with_url
+from mihomo.tools import ASSET_URL, merge_character_data, replace_icon_name_with_url
 
 
 class TestFetch(unittest.IsolatedAsyncioTestCase):
@@ -59,6 +59,34 @@ class TestFetch(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result.player.signature, "text.png")
             self.assertEqual(result.player_details.achievements, 0)
             self.assertNotIn("_icon_base", hero.dict())
+
+    def test_shallow_copy_merge_does_not_extend_the_input_while_reading(self):
+        class BoundedList(list):
+            def append(self, item):
+                if len(self) >= 2:
+                    raise AssertionError("merge keeps appending to its own input")
+                super().append(item)
+
+        from mihomo.models.v1 import Character, StarrailInfoParsedV1
+        first = Character.construct(id="123", name="current")
+        other = Character.construct(id="456", name="other")
+        old = StarrailInfoParsedV1.construct(characters=BoundedList([first, other]))
+        new = old.copy()
+        self.assertIs(old.characters, new.characters)
+        self.assertIs(merge_character_data(new, old), new)
+        self.assertEqual(new.characters, [first, other])
+        self.assertEqual(old.characters, [first, other])
+        self.assertEqual(merge_character_data(old, old).characters, [first, other])
+        older = StarrailInfoParsedV1.construct(characters=[first.copy(update={"name": "older"}), other])
+        new.characters = [first]
+        self.assertEqual(merge_character_data(new, older).characters, [first, other])
+
+    def test_v1_cached_avatar_from_before_icon_expansion(self):
+        from mihomo.models.v1 import Character
+        cached = Character.__new__(Character)
+        cached.__setstate__({"__dict__": {"id": "123"}, "__fields_set__": {"id"},
+                             "__private_attribute_values__": {}})
+        self.assertEqual(cached.icon, "icon/character/123.png")
 
     async def test_v2_absent_challenge_progress_is_optional(self):
         client = MihomoAPI()

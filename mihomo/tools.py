@@ -113,7 +113,6 @@ def merge_character_data(new_data: ParsedData, old_data: ParsedData) -> ParsedDa
     Returns:
         - `ParsedData`: The merged new data.
     """
-    for character in old_data.characters:
-        new_data.characters.append(character)
-    new_data = remove_duplicate_character(new_data)
-    return new_data
+    # A cached model and its shallow copy can share the very same list.
+    new_data.characters = new_data.characters + old_data.characters
+    return remove_duplicate_character(new_data)
