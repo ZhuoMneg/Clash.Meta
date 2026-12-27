@@ -66,6 +66,31 @@ class TestFetch(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result.player_details.achievements, 0)
             self.assertNotIn("_icon_base", hero.dict())
 
+    async def test_player_space_empty_fields_do_not_erase_known_progress(self):
+        client = MihomoAPI()
+        base = {"uid": 123, "nickname": "Tester", "level": 1, "world_level": 0, "friend_count": 1,
+                "avatar": {"id": 1, "name": "Tester", "icon": "avatar.png"},
+                "signature": "", "is_display": True}
+        for modern, expected in ((None, 8), (0, 0)):
+            with self.subTest(modern=modern):
+                client.request = AsyncMock(return_value={"characters": [], "player": {
+                    **base, "space_info": {"universe_level": modern, "pass_area_progress": 8}}})
+                self.assertEqual((await client.fetch_user(123)).player.simulated_universes, expected)
+        for empty in ({}, None, {"chaos_level": None}):
+            with self.subTest(empty=empty):
+                client.request = AsyncMock(return_value={"characters": [], "player": {
+                    **base, "memory_data": {"level": 0, "chaos_id": 123},
+                    "space_info": {"memory_data": empty, "challenge_data": {"maze_group_id": 456}}}})
+                hall = (await client.fetch_user(123)).player.forgotten_hall
+                self.assertEqual((hall.memory, hall.memory_of_chaos_id), (0, 123))
+        player = Player.parse_obj({**base, "pass_area_progress": 7, "challenge_data": {"maze_group_index": 0},
+                                   "space_info": {"challenge_data": {}, "pass_area_progress": None}})
+        self.assertEqual(player.simulated_universes, 7)
+        self.assertEqual(player.forgotten_hall.memory_of_chaos, 0)
+        nested = Player.parse_obj({**base, "memory_data": {"level": 8},
+                                   "space_info": {"memory_data": {"level": 0}}})
+        self.assertEqual(nested.forgotten_hall.memory, 0)
+
     def test_shallow_copy_merge_does_not_extend_the_input_while_reading(self):
         class BoundedList(list):
             def append(self, item):

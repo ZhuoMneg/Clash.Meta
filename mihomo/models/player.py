@@ -26,6 +26,18 @@ class ForgottenHall(BaseModel):
     """The progress of the memory of chaos (chaos_level)"""
 
 
+_PROGRESS_FIELDS = {
+    "memory_data": ("level", "chaos_id", "chaos_level"),
+    "challenge_data": ("pre_maze_group_index", "maze_group_id", "maze_group_index"),
+}
+
+
+def _empty_progress(key, value):
+    return value is None or (isinstance(value, dict) and all(
+        value.get(field) is None for field in _PROGRESS_FIELDS[key]
+    ))
+
+
 class Player(BaseModel):
     """
     Player basic info
@@ -80,18 +92,24 @@ class Player(BaseModel):
         if isinstance(data, dict):
             space_info = data.get("space_info")
             if isinstance(space_info, dict):
-                data.update(space_info)
+                # Some responses carry both flat and nested progress. An
+                # empty nested placeholder must not erase a known season.
+                for key, value in space_info.items():
+                    if key in _PROGRESS_FIELDS and _empty_progress(key, value) and not _empty_progress(key, data.get(key)):
+                        continue
+                    if key in ("universe_level", "pass_area_progress") and value is None:
+                        continue
+                    data[key] = value
         return data
 
     @root_validator(pre=True)
     def transform_for_backward_compatibility(cls, data):
         if isinstance(data, dict):
-            if "pass_area_progress" in data and "universe_level" not in data:
-                data["universe_level"] = data["pass_area_progress"]
-            modern = data.get("memory_data")
-            if isinstance(modern, dict) and not any(
-                modern.get(key) is not None for key in ("level", "chaos_id", "chaos_level")
-            ):
+            if data.get("universe_level") is None:
+                data.pop("universe_level", None)
+                if data.get("pass_area_progress") is not None:
+                    data["universe_level"] = data["pass_area_progress"]
+            if "memory_data" in data and _empty_progress("memory_data", data["memory_data"]):
                 data["memory_data"] = None
             c = data.get("challenge_data")
             # A non-empty modern record owns the whole season, including zeros.
