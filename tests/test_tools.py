@@ -27,6 +27,12 @@ class TestFetch(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(partial.memory_of_chaos_id)
         self.assertIsNone(partial.memory_of_chaos)
         legacy = {"pre_maze_group_index": 8, "maze_group_id": 10023, "maze_group_index": 5}
+        for empty in (None, {}, {"level": None, "chaos_id": None, "chaos_level": None}):
+            with self.subTest(empty=empty):
+                fallback = hall(memory_data=empty, challenge_data=legacy)
+                self.assertEqual((fallback.memory, fallback.memory_of_chaos_id, fallback.memory_of_chaos),
+                                 (8, 10023, 5))
+        self.assertIsNone(hall(memory_data={"level": 0}, challenge_data=legacy).memory_of_chaos_id)
         old = hall(challenge_data=legacy)
         self.assertEqual((old.memory, old.memory_of_chaos_id, old.memory_of_chaos), (8, 10023, 5))
         modern = hall(memory_data={"level": 3, "chaos_id": 7, "chaos_level": 0}, challenge_data=legacy)

@@ -88,10 +88,14 @@ class Player(BaseModel):
         if isinstance(data, dict):
             if "pass_area_progress" in data and "universe_level" not in data:
                 data["universe_level"] = data["pass_area_progress"]
-            if data.get("memory_data") == {}:
+            modern = data.get("memory_data")
+            if isinstance(modern, dict) and not any(
+                modern.get(key) is not None for key in ("level", "chaos_id", "chaos_level")
+            ):
                 data["memory_data"] = None
             c = data.get("challenge_data")
-            if isinstance(c, dict) and "memory_data" not in data:
+            # A non-empty modern record owns the whole season, including zeros.
+            if isinstance(c, dict) and data.get("memory_data") is None:
                 progress = {
                     "level": c.get("pre_maze_group_index"),
                     "chaos_id": c.get("maze_group_id"),
