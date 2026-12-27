@@ -2,10 +2,36 @@ import unittest
 from unittest.mock import AsyncMock
 
 from mihomo.client import MihomoAPI
+from mihomo.models.player import Player
+from mihomo.models.v1.player import PlayerSpaceInfo
 from mihomo.tools import ASSET_URL, replace_icon_name_with_url
 
 
 class TestFetch(unittest.IsolatedAsyncioTestCase):
+    def test_v1_and_v2_challenge_id_and_progress_agree(self):
+        v1 = PlayerSpaceInfo.parse_obj({"ChallengeData": {
+            "PreMazeGroupIndex": 8, "MazeGroupID": 10023, "MazeGroupIndex": 5,
+        }}).forgotten_hall
+        self.assertEqual((v1.memory, v1.memory_of_chaos_id, v1.memory_of_chaos), (8, 10023, 5))
+
+    def test_v2_partial_progress_preserves_known_levels_and_modern_values(self):
+        base = {"uid": 123, "nickname": "Tester", "level": 1, "world_level": 0, "friend_count": 1,
+                "avatar": {"id": 1, "name": "Player", "icon": "avatar.png"},
+                "signature": "", "is_display": True}
+        def hall(**fields):
+            return Player.parse_obj({**base, "space_info": fields}).forgotten_hall
+
+        self.assertIsNone(hall(memory_data={}))
+        partial = hall(challenge_data={"pre_maze_group_index": 0})
+        self.assertEqual(partial.memory, 0)
+        self.assertIsNone(partial.memory_of_chaos_id)
+        self.assertIsNone(partial.memory_of_chaos)
+        legacy = {"pre_maze_group_index": 8, "maze_group_id": 10023, "maze_group_index": 5}
+        old = hall(challenge_data=legacy)
+        self.assertEqual((old.memory, old.memory_of_chaos_id, old.memory_of_chaos), (8, 10023, 5))
+        modern = hall(memory_data={"level": 3, "chaos_id": 7, "chaos_level": 0}, challenge_data=legacy)
+        self.assertEqual((modern.memory, modern.memory_of_chaos_id, modern.memory_of_chaos), (3, 7, 0))
+
     async def test_v1_generated_avatar_and_empty_player_space(self):
         client = MihomoAPI()
         for expand in (False, True):
